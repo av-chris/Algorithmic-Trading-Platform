@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# The root .gitignore ignores Python lib/ folders; this one is TypeScript source.
+!lib/
