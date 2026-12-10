@@ -1,69 +1,117 @@
-import Image from "next/image";
+// Dashboard: the overview of the paper account across all strategies.
+import Link from "next/link";
+import { Legend, LineChart, type Series } from "@/components/LineChart";
+import { PositionsTable } from "@/components/PositionsTable";
+import { Sparkline } from "@/components/Sparkline";
+import { TradesTable } from "@/components/TradesTable";
+import { Card, PageHeader, Stat, StatusBadge } from "@/components/ui";
+import { formatDate, formatPct, formatUsd, pnlColor } from "@/lib/format";
+import { maxDrawdown, periodReturn } from "@/lib/metrics";
+import {
+  accountEquity,
+  benchmarkEquity,
+  positions,
+  startingCash,
+  strategies,
+  trades,
+} from "@/lib/mock-data";
 
-export default function Home() {
+export default function DashboardPage() {
+  const last = accountEquity[accountEquity.length - 1];
+  const prev = accountEquity[accountEquity.length - 2];
+  const dayPnl = last.equity - prev.equity;
+  const totalPnl = last.equity - startingCash;
+  const unrealized = positions.reduce((sum, p) => sum + (p.lastPrice - p.avgPrice) * p.qty, 0);
+  const benchReturn = periodReturn(benchmarkEquity, benchmarkEquity.length);
+
+  const series: Series[] = [
+    {
+      name: "Account",
+      color: "var(--color-accent)",
+      data: accountEquity.map((p) => ({ date: p.date, value: p.equity })),
+    },
+    {
+      name: "SPY (buy & hold)",
+      color: "var(--color-benchmark)",
+      dashed: true,
+      data: benchmarkEquity.map((p) => ({ date: p.date, value: p.equity })),
+    },
+  ];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <>
+      <PageHeader title="Dashboard" subtitle={`Paper account · as of ${formatDate(last.date)}`} />
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Stat label="Account value" value={formatUsd(last.equity)} sub={`Started at ${formatUsd(startingCash)}`} />
+        <Stat
+          label="Today's P&L"
+          value={formatUsd(dayPnl, { signed: true })}
+          valueClass={pnlColor(dayPnl)}
+          sub={formatPct(dayPnl / prev.equity)}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+        <Stat
+          label="Total return"
+          value={formatPct(totalPnl / startingCash)}
+          valueClass={pnlColor(totalPnl)}
+          sub={`SPY ${formatPct(benchReturn)} same period`}
+        />
+        <Stat
+          label="Max drawdown"
+          value={formatPct(maxDrawdown(accountEquity))}
+          valueClass="text-loss"
+          sub="Largest peak-to-trough drop"
+        />
+      </div>
+
+      <Card title="Equity curve" right={<Legend series={series} />} className="mt-6">
+        <LineChart series={series} height={300} />
+      </Card>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <Card
+          title="Open positions"
+          right={
+            <span className={`num text-xs ${pnlColor(unrealized)}`}>
+              {formatUsd(unrealized, { signed: true })} unrealized
+            </span>
+          }
+          className="lg:col-span-2"
+        >
+          <PositionsTable positions={positions} />
+        </Card>
+
+        <Card title="Strategies" right={<Link href="/strategies" className="text-xs text-accent hover:underline">View all</Link>}>
+          <ul className="flex flex-col gap-4">
+            {strategies.map((s) => (
+              <li key={s.id}>
+                <Link href={`/strategies/${s.id}`} className="group block">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium group-hover:text-accent">{s.name}</span>
+                    <span className={`num text-sm ${pnlColor(s.metrics.totalReturn)}`}>
+                      {formatPct(s.metrics.totalReturn)}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-3">
+                    <StatusBadge status={s.status} />
+                    <div className="flex-1">
+                      <Sparkline data={s.equity} height={24} />
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      <Card
+        title="Recent trades"
+        right={<Link href="/trades" className="text-xs text-accent hover:underline">View all</Link>}
+        className="mt-6"
+      >
+        <TradesTable trades={trades.slice(0, 6)} />
+      </Card>
+    </>
   );
 }
