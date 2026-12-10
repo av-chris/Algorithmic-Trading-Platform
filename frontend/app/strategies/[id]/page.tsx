@@ -2,6 +2,7 @@
 // [id] in the folder name makes this a dynamic route: /strategies/sma-crossover etc.
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { Legend, LineChart, type Series } from "@/components/LineChart";
 import { TradesTable } from "@/components/TradesTable";
 import { Card, PageHeader, Stat, StatusBadge } from "@/components/ui";
@@ -14,7 +15,27 @@ export function generateStaticParams() {
   return strategies.map((s) => ({ id: s.id }));
 }
 
-export default async function StrategyPage({ params }: PageProps<"/strategies/[id]">) {
+// The page itself doesn't read the URL. It renders the parts that are the same
+// for every strategy (the back link) and hands the `params` promise, un-awaited,
+// to <StrategyReport> inside a <Suspense> boundary. Why: Next.js prefetches one
+// shared "shell" for this route and reuses it for every /strategies/<id> link.
+// Reading params at the top would tie that shell to a single id, so navigation
+// couldn't be instant. Inside Suspense, the shell shows <ReportSkeleton /> and the
+// id-specific report streams in right after.
+export default function StrategyPage({ params }: PageProps<"/strategies/[id]">) {
+  return (
+    <>
+      <Link href="/strategies" className="text-sm text-muted hover:text-fg">
+        ← Strategies
+      </Link>
+      <Suspense fallback={<ReportSkeleton />}>
+        <StrategyReport params={params} />
+      </Suspense>
+    </>
+  );
+}
+
+async function StrategyReport({ params }: Pick<PageProps<"/strategies/[id]">, "params">) {
   const { id } = await params;
   const strategy = getStrategy(id);
   if (!strategy) notFound();
@@ -39,9 +60,6 @@ export default async function StrategyPage({ params }: PageProps<"/strategies/[i
 
   return (
     <>
-      <Link href="/strategies" className="text-sm text-muted hover:text-fg">
-        ← Strategies
-      </Link>
       <div className="mt-3">
         <PageHeader
           title={strategy.name}
@@ -96,6 +114,24 @@ export default async function StrategyPage({ params }: PageProps<"/strategies/[i
         )}
       </Card>
     </>
+  );
+}
+
+// Grey placeholder blocks shaped like the real report, so nothing jumps around
+// when the content arrives.
+function ReportSkeleton() {
+  const block = "animate-pulse rounded-lg border border-line bg-surface";
+  return (
+    <div className="mt-3">
+      <div className="mb-6 h-14 w-2/3 animate-pulse rounded bg-surface" />
+      <div className="mb-6 h-7 w-1/2 animate-pulse rounded bg-surface" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className={`h-[104px] ${block}`} />
+        ))}
+      </div>
+      <div className={`mt-6 h-[340px] ${block}`} />
+    </div>
   );
 }
 
