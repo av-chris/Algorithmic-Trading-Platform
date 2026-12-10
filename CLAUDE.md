@@ -3,23 +3,21 @@
 Algorithmic paper-trading platform, built in strict phases (one new technology at a time).
 Don't add tools from a later phase early; flag it if a step needs two new things at once.
 
-## How work is delegated
+## How work is delegated (efficiency first)
 
-The session you talk to is the lead (architect / PM). For each request it decides whether to
-do the work itself or split it across subagents, and which model each piece needs.
-The owner has asked for this, so the lead may spawn subagents without asking first.
+The owner cares about token efficiency more than speed. So:
 
-- **Do it yourself** when the task is small, touches one or two files, or each step depends on the last.
-  Spawning has a cost: every subagent starts cold and re-reads context.
-- **`scout` (Haiku)** for lookups: where is X, what does this doc say, summarize this error.
-- **`implementer` (Sonnet)** for well-specified building that follows an existing pattern.
-  Run several in parallel only when their tasks touch different files (e.g. separate pages).
-  Give each one a precise spec: files to touch, types to use, done criteria.
-- **Keep for the lead (Opus)**: design decisions, schema and API shape, tricky bugs
-  (async, concurrency, data correctness), reviewing and integrating subagent output.
-- Never more than 3 subagents at once. The lead reviews every diff, runs the pre-push
-  checks itself, and is the only one that commits and pushes.
-- Tell the owner at the end how the work was split and why, briefly: he is learning from it.
+- **Default: one session does the whole task, start to finish, with no subagents.**
+  Every subagent starts cold and re-reads context, so splitting usually costs more in total.
+- **Pick the cheapest model that can do the job well.** Sonnet for routine work (UI, following an
+  existing pattern, small features and fixes). Opus only for design decisions, schema and API
+  shape, and tricky bugs (async, concurrency, data correctness). Haiku for pure lookups.
+- **The one exception:** if an Opus session faces a large chunk of routine building, it may hand
+  that chunk to one `implementer` (Sonnet) with a precise spec, because Sonnet doing the bulk
+  costs less than Opus doing it. One at a time, not in parallel.
+- `scout` (Haiku) only when a lookup would otherwise mean reading many large files.
+- The lead reviews every diff, runs the pre-push checks itself, and is the only one that pushes.
+- If work was delegated, tell the owner briefly how and why: he is learning from it.
 
 ## Before pushing frontend changes (`frontend/`)
 
