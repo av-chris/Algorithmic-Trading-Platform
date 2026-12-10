@@ -2,8 +2,11 @@ import vectorbt as vbt
 
 #Moving Avarege 
 
-def moving_average_strategy(stock, shortWindow, longWindow,startDay,endDay):
+def price(stock, startDay, endDay):
     price = vbt.YFData.download(stock, start = startDay, end =endDay).get('Close')
+    return price
+
+def moving_average_strategy(price, shortWindow, longWindow):
 
     fastMA = vbt.MA.run(price, window = shortWindow)
     slowMA = vbt.MA.run(price, window = longWindow)
