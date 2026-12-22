@@ -1,5 +1,8 @@
 services:
   frontend:
+    # The image CI publishes from main. The server pulls it (deploy/update.sh).
+    # On your own machine, `docker compose up --build` still builds from source.
+    image: ghcr.io/av-chris/algorithmic-trading-platform-frontend:${FRONTEND_TAG:-latest}
     build: ./frontend
     ports:
       - "3000:3000"
