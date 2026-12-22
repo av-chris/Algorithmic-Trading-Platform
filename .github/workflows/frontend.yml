@@ -1,0 +1,54 @@
+# CI/CD for the frontend.
+#
+# Pull requests:   lint + build the app, then build the Docker image (nothing is published).
+# Pushes to main:  the same, then publish the image to GitHub's registry (ghcr.io).
+#                  The Linux box picks it up from there (see deploy/README.md).
+name: Frontend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The automatic token can only read the code unless a job asks for more.
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/av-chris/algorithmic-trading-platform-frontend
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22 # same major version as the Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci # installs exactly what the lock file says
+      - run: npm run lint
+      - run: npm run build
+
+  image:
+    needs: check # don't build or publish an image from code that failed the checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # needed to push to ghcr.io
+    steps:
+      - uses: actions/checkout@v7
+      # Two tags: "latest" is what the box runs, the commit id lets you roll back.
+      - run: docker build -t "$IMAGE:latest" -t "$IMAGE:$GITHUB_SHA" frontend
+
+      - name: Publish (main only)
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }} # created by GitHub for each run; nothing to set up
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push --all-tags "$IMAGE"
